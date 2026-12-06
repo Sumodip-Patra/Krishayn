@@ -11,9 +11,7 @@ ml/
 │   │   └── nagpur_history.json     # Monthly historical weather averages (Open-Meteo)
 │   ├── Crop_recommendation.csv     # Training dataset
 │   └── crop_metadata.json          # Season, sowing window, duration, and water needs
-├── weather/
-│   ├── config.py                   # Open-Meteo API & cache configuration
-│   └── fetch.py                    # Weather forecast/cache helper
+|
 ├── crop_model.pkl                  # Trained Random Forest classifier (9 Nagpur crops)
 ├── fetch_history.py                # Fetches 5-year Nagpur weather history from Open-Meteo
 ├── ml_engine.py                    # Crop recommendation & weather risk calculation engine
