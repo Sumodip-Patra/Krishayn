@@ -1,4 +1,8 @@
+fastapi
+httpx
 joblib
 pandas
+pytest
 requests
 scikit-learn
+uvicorn
