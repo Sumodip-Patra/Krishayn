@@ -256,6 +256,20 @@ class TestBackendAndMLIntegration(unittest.TestCase):
         self.assertIn("/api/suitability/", js_res.text)
         self.assertIn("renderProfileView", js_res.text)
 
+    def test_weather_429_falls_back_to_historical_data(self):
+        import requests
+        from backend import weather
+
+        weather._CACHE.clear()
+        with patch("backend.weather.requests.get", side_effect=requests.HTTPError("429 Too Many Requests")):
+            result = weather.fetch_forecast("Nagpur")
+
+        self.assertEqual(result["tehsil"], "Nagpur")
+        self.assertEqual(result["source"], "historical_fallback")
+        self.assertEqual(len(result["daily"]), 14)
+        self.assertIn("temp", result["current"])
+        self.assertIn("humidity", result["current"])
+
 
 if __name__ == "__main__":
     unittest.main()
