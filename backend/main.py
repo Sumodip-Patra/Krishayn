@@ -83,10 +83,17 @@ def read_farmer(farmer_id: int):
     return farmer
 
 
+def _safe_forecast(tehsil: str) -> dict:
+    try:
+        return fetch_forecast(tehsil)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 # --- 2. Weather Dashboard (Objective 3) ---
 @app.get("/api/weather/{tehsil}")
 def get_weather(tehsil: str):
-    forecast = fetch_forecast(tehsil)
+    forecast = _safe_forecast(tehsil)
     risks = calculate_risks(forecast["daily"])
     return {
         "tehsil": forecast["tehsil"],
@@ -104,7 +111,7 @@ def crop_suitability(farmer_id: int, month: int | None = None):
     if not farmer:
         raise HTTPException(status_code=404, detail="Farmer not found")
 
-    forecast = fetch_forecast(farmer["tehsil"])
+    forecast = _safe_forecast(farmer["tehsil"])
     rain_14d = sum(day["rain_mm"] for day in forecast["daily"])
 
     recs = get_crop_recommendations(
@@ -133,7 +140,7 @@ def compare_crops(crops: str = Query(..., description="Comma-separated crop keys
 # --- 5. Weather Risk Scenarios (Objective 5) ---
 @app.post("/api/risk-scenario")
 def simulate_risk(req: RiskScenarioRequest):
-    forecast = fetch_forecast(req.tehsil)
+    forecast = _safe_forecast(req.tehsil)
     risks = calculate_risks(
         forecast["daily"],
         temp_offset=req.temp_offset,
