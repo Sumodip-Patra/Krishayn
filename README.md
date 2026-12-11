@@ -1,4 +1,4 @@
-# Krishayn — Nagpur Smart Agriculture DSS
+# Krishayn  Nagpur Smart Agriculture DSS
 
 Full-stack Decision Support System (DSS) for farmers in **Nagpur district**, combining a FastAPI backend, SQLite persistence, a Random Forest crop recommendation & weather risk ML engine, and a responsive web dashboard.
 
