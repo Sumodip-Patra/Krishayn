@@ -34,6 +34,7 @@ const state = {
   lang: storeGet(KEYS.lang) || 'en',
   farmer: null,
   weather: null,
+  risks: null,
   advisory: null,
   allCrops: [],
   simTimer: null,
@@ -117,6 +118,7 @@ const I18N = {
     compare_max: 'You can compare at most 3 crops. Untick one first.',
     verdict: { SOW_NOW: 'Sow Now', WAIT: 'Wait', AVOID: 'Avoid' },
     levels: { Low: 'Low', Medium: 'Medium', High: 'High' },
+    seasons: { Kharif: 'Kharif', Rabi: 'Rabi', Zaid: 'Zaid' },
     soils: { 'Deep Black': 'Deep Black', 'Shallow Black': 'Shallow Black', Alluvial: 'Alluvial' },
     tehsils: { Nagpur: 'Nagpur', Katol: 'Katol', Ramtek: 'Ramtek', Umred: 'Umred', Hingna: 'Hingna', Savner: 'Savner', Kamptee: 'Kamptee' },
     crops: {
@@ -202,6 +204,7 @@ const I18N = {
     compare_max: 'तुम्ही कमाल ३ पिकांची तुलना करू शकता. आधी एक काढा.',
     verdict: { SOW_NOW: 'पेरणी करा', WAIT: 'थांबा', AVOID: 'टाळा' },
     levels: { Low: 'कमी', Medium: 'मध्यम', High: 'जास्त' },
+    seasons: { Kharif: 'खरीप', Rabi: 'रब्बी', Zaid: 'जायद' },
     soils: { 'Deep Black': 'खोल काळी माती', 'Shallow Black': 'उथळ काळी माती', Alluvial: 'गाळाची माती' },
     tehsils: { Nagpur: 'नागपूर', Katol: 'काटोल', Ramtek: 'रामटेक', Umred: 'उमरेड', Hingna: 'हिंगणा', Savner: 'सावनेर', Kamptee: 'कामठी' },
     crops: {
@@ -217,6 +220,35 @@ const tCrop = (key, fallback) => T().crops[key?.toLowerCase()] || fallback || ke
 const tLevel = (lvl) => T().levels[lvl] || lvl || '–';
 const tSoil = (soil) => T().soils[soil] || soil || '–';
 const tTehsil = (teh) => T().tehsils[teh] || teh || '–';
+const tSeason = (season) => T().seasons[season] || season || '–';
+
+const MR_MONTHS = {
+  Jan: 'जाने', Feb: 'फेब्रु', Mar: 'मार्च', Apr: 'एप्रिल', May: 'मे', Jun: 'जून',
+  Jul: 'जुलै', July: 'जुलै', Aug: 'ऑगस्ट', Sep: 'सप्टें', Oct: 'ऑक्टो', Nov: 'नोव्हें', Dec: 'डिसें',
+};
+const tWindow = (win) => (state.lang === 'mr' && win
+  ? win.replace(/\b(Jan|Feb|Mar|Apr|May|July|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m) => MR_MONTHS[m] || m)
+  : (win || '–'));
+
+function tRiskReason(reason) {
+  if (!reason || state.lang !== 'mr') return reason || '';
+  const rules = [
+    [/^(\d+) days expected above 40°C$/, (_, n) => `${n} दिवस ४०°C पेक्षा जास्त तापमान अपेक्षित`],
+    [/^Peak temperature reaching ([\d.]+)°C$/, (_, t) => `कमाल तापमान ${t}°C पर्यंत पोहोचेल`],
+    [/^Temperatures within safe crop range$/, () => 'तापमान पिकांसाठी सुरक्षित मर्यादेत आहे'],
+    [/^([\d.]+) mm rainfall expected in 7 days$/, (_, r) => `७ दिवसांत ${r} मिमी पाऊस अपेक्षित`],
+    [/^Moderate-heavy rain \(([\d.]+) mm\) in 7 days$/, (_, r) => `७ दिवसांत मध्यम ते जोरदार पाऊस (${r} मिमी)`],
+    [/^No heavy rainfall spike expected$/, () => 'अतिवृष्टीची शक्यता नाही'],
+    [/^Only ([\d.]+) mm rain expected over 14 days$/, (_, r) => `१४ दिवसांत फक्त ${r} मिमी पाऊस अपेक्षित`],
+    [/^Low rainfall \(([\d.]+) mm\) over 14 days$/, (_, r) => `१४ दिवसांत कमी पाऊस (${r} मिमी)`],
+    [/^Adequate moisture expected over 14 days$/, () => '१४ दिवसांत पुरेसा ओलावा अपेक्षित'],
+  ];
+  for (const [re, fn] of rules) {
+    const m = reason.match(re);
+    if (m) return fn(...m);
+  }
+  return reason;
+}
 
 function applyLanguage() {
   const t = T();
@@ -238,7 +270,7 @@ function applyLanguage() {
   updateSelectLabels('water', WATER, tLevel);
 
   renderProfileView(state.farmer);
-  if (state.weather) applyRisks(state.weather.risks);
+  if (state.risks || state.weather) applyRisks(state.risks || state.weather.risks);
   if (state.advisory) renderAdvisoryCards(state.advisory);
   if (state.allCrops.length) updateCheckLabels();
   if ($('compare').classList.contains('active')) renderCompare();
@@ -428,11 +460,12 @@ function setRisk(id, risk) {
   el.classList.remove('low', 'mod', 'high');
   el.classList.add(cls);
   el.querySelector('strong').textContent = tLevel(risk?.level);
-  el.querySelector('.hint').textContent = risk?.reason ?? '';
+  el.querySelector('.hint').textContent = tRiskReason(risk?.reason);
 }
 
 function applyRisks(risks) {
   if (!risks) return;
+  state.risks = risks;
   setRisk('risk-drought', risks.drought_risk);
   setRisk('risk-heat', risks.heat_risk);
   setRisk('risk-rain', risks.excess_rain_risk);
@@ -605,7 +638,7 @@ function renderAdvisoryCards(advisory) {
         </div>
         <dl>
           <dt>${t.th_water}</dt><dd>${tLevel(r.water_need)}</dd>
-          <dt>${t.th_season}</dt><dd>${r.season} (${r.sowing_window})</dd>
+          <dt>${t.th_season}</dt><dd>${tSeason(r.season)} (${tWindow(r.sowing_window)})</dd>
           <dt>${t.th_duration}</dt><dd>${r.duration_days} ${t.days}</dd>
         </dl>
         <p class="reason">${t.farm_water}: ${tLevel(farmer.water_availability)} · ${t.status}: ${tierLabel}</p>
@@ -701,7 +734,7 @@ async function renderCompare() {
     const { crops } = await api(`/api/compare?${new URLSearchParams({ crops: keys.join(',') })}`);
 
     $('compare-body').innerHTML = crops.map((c) =>
-      `<tr><td>${tCrop(c.key || c.crop, c.crop)}</td><td>${c.sowing_window}</td><td>${c.duration_days} ${t.days}</td><td>${tLevel(c.water_need)}</td><td>${c.season}</td></tr>`
+      `<tr><td>${tCrop(c.key || c.crop, c.crop)}</td><td>${tWindow(c.sowing_window)}</td><td>${c.duration_days} ${t.days}</td><td>${tLevel(c.water_need)}</td><td>${tSeason(c.season)}</td></tr>`
     ).join('');
 
     if (!window.Chart) return;
